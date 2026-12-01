@@ -2,14 +2,10 @@
 
 namespace Asynit\HttpClient;
 
-use Amp\Http\Client\Connection\DefaultConnectionFactory;
-use Amp\Http\Client\Connection\UnlimitedConnectionPool;
 use Amp\Http\Client\HttpClient;
 use Amp\Http\Client\HttpClientBuilder;
 use Amp\Http\Client\Request;
 use Amp\Http\Client\Response;
-use Amp\Socket\ClientTlsContext;
-use Amp\Socket\ConnectContext;
 use Asynit\Assert\AssertWebCaseTrait;
 use Asynit\Attribute\HttpClientConfiguration;
 use PHPUnit\Framework\Attributes\Before;
@@ -22,18 +18,9 @@ trait HttpClientCaseTrait
 
     protected function createHttpClient(HttpClientConfiguration $httpClientConfiguration = new HttpClientConfiguration()): HttpClient
     {
-        $tlsContext = new ClientTlsContext('');
-
-        if ($httpClientConfiguration->allowSelfSignedCertificate) {
-            $tlsContext = $tlsContext->withoutPeerVerification();
-        }
-
-        $connectContext = new ConnectContext('');
-        $connectContext = $connectContext->withTlsContext($tlsContext);
-
         $builder = new HttpClientBuilder();
         $builder = $builder->retry($httpClientConfiguration->retry);
-        $builder = $builder->usingPool(new UnlimitedConnectionPool(new DefaultConnectionFactory(null, $connectContext)));
+        $builder = $builder->usingPool(ConnectionPools::get($httpClientConfiguration));
         $builder = $builder->intercept(new ConfigurationInterceptor($httpClientConfiguration));
 
         return $builder->build();
