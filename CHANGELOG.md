@@ -1,3 +1,8 @@
+## Unreleased
+
+* Fix large suites running out of file descriptors over HTTP/2: every test kept its own connections open until
+  the end of the run. Tests now share their connections, so a run keeps as many as there are concurrent requests
+
 ## 0.18.1 - 17/11/2026
 
 * Fix the JUnit, TeamCity and Open Test Reporting reports under concurrency: a failure was attributed to
