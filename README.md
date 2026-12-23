@@ -211,6 +211,9 @@ of the failed dependency.
 PHPUnit's own `#[Depends]` and `#[DependsExternal]` (and their `UsingDeepClone` / `UsingShallowClone`
 variants) work too and are ordered by the same graph. `#[DependsOnClass]` is not supported.
 
+A test depending on one that uses a data provider starts once all its data sets are done. It runs if at least one
+of them passed, with the value returned by the last one that did, in the order of the provider.
+
 A circular dependency is reported as an error before any test runs.
 
 ## Test organization
