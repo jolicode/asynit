@@ -140,6 +140,8 @@ unless it sets a base URI itself.
   running concurrently there is no point at which one class is done and another has not started.
 * **`#[RunInSeparateProcess]` and `#[RunTestsInSeparateProcesses]` are ignored.** Process isolation cannot be
   reconciled with running a test on a fiber alongside others.
+* **A dependency using a data provider has to be part of the run.** When `--filter` leaves it out, asynit adds it
+  without any data set, and it errors.
 * **`#[DependsOnClass]` is not supported**; use `#[DependsExternal]` or asynit's `#[Depend]`.
 * **PHPUnit's `--order-by` is ignored**, since asynit orders by the dependency graph.
 * **Every replaced class is `@internal` and carries no backward compatibility promise.** A PHPUnit patch

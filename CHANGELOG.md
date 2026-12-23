@@ -1,3 +1,8 @@
+## Unreleased
+
+* Fix tests using a data provider (`#[DataProvider]`, `#[TestWith]`...) only running their last data set, without
+  any warning. Data sets that never ran now do, so a suite that used to pass may fail
+
 ## 0.18.2 - 01/12/2026
 
 * Fix large suites running out of file descriptors over HTTP/2: every test kept its own connections open until

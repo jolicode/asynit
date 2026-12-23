@@ -32,8 +32,11 @@ final class DependencyGraph
         Attributes\DependsExternalUsingShallowClone::class => [true, TestNode::CLONE_SHALLOW],
     ];
 
-    /** @var array<string, TestNode> */
+    /** @var list<TestNode> */
     private array $nodes = [];
+
+    /** @var array<string, non-empty-list<TestNode>> several nodes when the test uses a data provider, one per data set */
+    private array $nodesByIdentifier = [];
 
     /**
      * @param TestCase[] $tests
@@ -45,25 +48,23 @@ final class DependencyGraph
         $graph = new self();
 
         foreach ($tests as $test) {
-            $graph->nodes[self::identify($test::class, $test->name())] = new TestNode($test, true);
+            $graph->add(new TestNode($test, true));
         }
 
-        // Resolving may add producer nodes, so the list is walked by key rather than with a foreach over the
-        // array being modified.
-        $queue = array_keys($graph->nodes);
-
-        while ([] !== $queue) {
-            $node = $graph->nodes[array_shift($queue)];
+        // Resolving may add producer nodes, which have to be resolved too: a foreach would not see them.
+        for ($i = 0; $i < \count($graph->nodes); ++$i) {
+            $node = $graph->nodes[$i];
 
             foreach (self::dependenciesOf($node) as [$dependency, $skipIfFailed, $clone]) {
                 $identifier = $graph->resolve($node, $dependency);
 
-                if (!isset($graph->nodes[$identifier])) {
-                    $graph->nodes[$identifier] = $graph->createProducer($identifier);
-                    $queue[] = $identifier;
+                if (!isset($graph->nodesByIdentifier[$identifier])) {
+                    $graph->add($graph->createProducer($identifier));
                 }
 
-                $node->addParent($graph->nodes[$identifier], $skipIfFailed, $clone);
+                foreach ($graph->nodesByIdentifier[$identifier] as $parent) {
+                    $node->addParent($parent, $skipIfFailed, $clone);
+                }
             }
         }
 
@@ -72,10 +73,10 @@ final class DependencyGraph
         return $graph;
     }
 
-    /** @return TestNode[] */
+    /** @return list<TestNode> */
     public function nodes(): array
     {
-        return array_values($this->nodes);
+        return $this->nodes;
     }
 
     public function isEmpty(): bool
@@ -98,6 +99,12 @@ final class DependencyGraph
         }
 
         return null;
+    }
+
+    private function add(TestNode $node): void
+    {
+        $this->nodes[] = $node;
+        $this->nodesByIdentifier[$node->identifier()][] = $node;
     }
 
     /**
@@ -180,8 +187,8 @@ final class DependencyGraph
     {
         $resolved = [];
 
-        foreach ($this->nodes as $identifier => $node) {
-            $this->walk($identifier, $node, $resolved, []);
+        foreach ($this->nodes as $node) {
+            $this->walk($node, $resolved, []);
         }
     }
 
@@ -189,8 +196,10 @@ final class DependencyGraph
      * @param array<string, bool> $resolved
      * @param string[]            $path
      */
-    private function walk(string $identifier, TestNode $node, array &$resolved, array $path): void
+    private function walk(TestNode $node, array &$resolved, array $path): void
     {
+        $identifier = $node->identifier();
+
         if (isset($resolved[$identifier])) {
             return;
         }
@@ -207,7 +216,7 @@ final class DependencyGraph
         $path[] = $identifier;
 
         foreach ($node->parents() as $parent) {
-            $this->walk(self::identify($parent->test()::class, $parent->test()->name()), $parent, $resolved, $path);
+            $this->walk($parent, $resolved, $path);
         }
 
         $resolved[$identifier] = true;
